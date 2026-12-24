@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PedLoader.Install</AssemblyName>
+    <RootNamespace>PedLoader.Installer</RootNamespace>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <Product>Ped Loader V</Product>
+    <AssemblyTitle>Ped Loader V CLI Installer</AssemblyTitle>
+    <Description>Optional command-line installer and diagnostic tool for Ped Loader V.</Description>
+    <Authors>Sensin (akaSensin)</Authors>
+    <Company>Made by Sensin (akaSensin)</Company>
+    <Copyright>Made by Sensin (akaSensin on GitHub) - GPLv3</Copyright>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeWalker-master\CodeWalker.Core\CodeWalker.Core.csproj" />
+  </ItemGroup>
+
+  <Target Name="EmbedManagedDlls" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CreateManifestResourceNames">
+    <ItemGroup>
+      <EmbeddedResource Include="@(ReferenceCopyLocalPaths)"
+                        Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'">
+        <LogicalName>PedLoader.Deps.%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="TrimCodeWalkerOutput" AfterTargets="Build">
+    <Delete Files="$(OutDir)CodeWalker.Core.pdb;$(OutDir)ShadersGen9Conversion.xml;$(OutDir)strings.txt" ContinueOnError="true" />
+  </Target>
+
+</Project>

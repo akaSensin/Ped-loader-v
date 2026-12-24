@@ -1,0 +1,21 @@
+bin/
+obj/
+dist/
+.testgame/
+.t2/
+peds.index
+PedLoader.manager.ini
+*.user
+*.suo
+.vs/
+
+# Dumped Rockstar assets: reference only, never shipped.
+cameras.ymt.pso*.xml
+
+# The ScriptHook V SDK must not be redistributed. Download it from dev-c.com.
+Scripthook v sdk/
+
+# Local reference dumps and agent skill notes (not part of the mod).
+Ref/
+anti_slop_app_ui_skill.md
+game_modding_workflow_skill.md

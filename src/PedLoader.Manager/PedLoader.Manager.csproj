@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>PedLoader.Manager</AssemblyName>
+    <RootNamespace>PedLoader.Manager</RootNamespace>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>Ped Loader V</Product>
+    <AssemblyTitle>Ped Loader V Manager</AssemblyTitle>
+    <Description>Standalone GUI manager for installing and managing custom GTA V Legacy peds for Ped Loader V.</Description>
+    <Authors>Sensin (akaSensin)</Authors>
+    <Company>Made by Sensin (akaSensin)</Company>
+    <Copyright>Made by Sensin (akaSensin on GitHub) - GPLv3</Copyright>
+    <NeutralLanguage>en-US</NeutralLanguage>
+    <FileVersion>1.0.0.0</FileVersion>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\app_icon.png" LogicalName="PedLoader.Manager.app_icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\CodeWalker-master\CodeWalker.Core\CodeWalker.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Shared with the command line installer so both always behave identically. -->
+  <ItemGroup>
+    <Compile Include="..\PedLoader.Installer\BuildPipeline.cs" Link="Shared\BuildPipeline.cs" />
+    <Compile Include="..\PedLoader.Installer\DlcRegistrar.cs" Link="Shared\DlcRegistrar.cs" />
+    <Compile Include="..\PedLoader.Installer\EmbeddedDeps.cs" Link="Shared\EmbeddedDeps.cs" />
+    <Compile Include="..\PedLoader.Installer\GameLocator.cs" Link="Shared\GameLocator.cs" />
+    <Compile Include="..\PedLoader.Installer\Log.cs" Link="Shared\Log.cs" />
+    <Compile Include="..\PedLoader.Installer\PackBuilder.cs" Link="Shared\PackBuilder.cs" />
+    <Compile Include="..\PedLoader.Installer\PedIni.cs" Link="Shared\PedIni.cs" />
+    <Compile Include="..\PedLoader.Installer\PedLayout.cs" Link="Shared\PedLayout.cs" />
+    <Compile Include="..\PedLoader.Installer\PedAdder.cs" Link="Shared\PedAdder.cs" />
+    <Compile Include="..\PedLoader.Installer\PedMeta.cs" Link="Shared\PedMeta.cs" />
+    <Compile Include="..\PedLoader.Installer\PedScanner.cs" Link="Shared\PedScanner.cs" />
+    <Compile Include="..\PedLoader.Installer\PedSource.cs" Link="Shared\PedSource.cs" />
+    <Compile Include="..\PedLoader.Installer\PedLoaderIni.cs" Link="Shared\PedLoaderIni.cs" />
+    <Compile Include="..\PedLoader.Installer\StatusReport.cs" Link="Shared\StatusReport.cs" />
+  </ItemGroup>
+
+  <Target Name="EmbedManagedDlls" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CreateManifestResourceNames">
+    <ItemGroup>
+      <EmbeddedResource Include="@(ReferenceCopyLocalPaths)"
+                        Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'">
+        <LogicalName>PedLoader.Deps.%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="TrimOutput" AfterTargets="Build">
+    <Delete Files="$(OutDir)PedLoader.Manager.pdb;$(OutDir)CodeWalker.Core.pdb;$(OutDir)ShadersGen9Conversion.xml;$(OutDir)strings.txt" ContinueOnError="true" />
+  </Target>
+
+</Project>

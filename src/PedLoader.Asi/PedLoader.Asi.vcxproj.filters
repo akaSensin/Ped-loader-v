@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx</Extensions>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Config.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="keyboard.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Log.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="main.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Menu.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="PedIndex.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="script.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Spawn.cpp"><Filter>Source Files</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Config.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="keyboard.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="Log.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="Menu.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="PedIndex.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="script.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="Spawn.h"><Filter>Header Files</Filter></ClInclude>
+    <ClCompile Include="CamFocus.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="IniFile.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="SpawnedPeds.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="TextDraw.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClInclude Include="CamFocus.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="IniFile.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="SpawnedPeds.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="TextDraw.h"><Filter>Header Files</Filter></ClInclude>
+  </ItemGroup>
+</Project>
