@@ -134,20 +134,18 @@ namespace PedLoader.Installer
 
         private static string MakeRelative(string baseDir, string file)
         {
-            var baseUri = new Uri(AppendSlash(Path.GetFullPath(baseDir)));
-            var fileUri = new Uri(Path.GetFullPath(file));
-            if (fileUri.AbsoluteUri.StartsWith(baseUri.AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            var fullBase = Path.GetFullPath(baseDir);
+            var root = Path.GetPathRoot(fullBase);
+            if (!string.Equals(fullBase, root, StringComparison.OrdinalIgnoreCase))
             {
-                return Uri.UnescapeDataString(baseUri.MakeRelativeUri(fileUri).ToString()).Replace('/', '\\');
+                fullBase = fullBase.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            }
+            var fullFile = Path.GetFullPath(file);
+            if (fullFile.StartsWith(fullBase, StringComparison.OrdinalIgnoreCase))
+            {
+                return fullFile.Substring(fullBase.Length).Replace('/', '\\');
             }
             return Path.GetFileName(file);
-        }
-
-        private static string AppendSlash(string path)
-        {
-            return path.EndsWith("\\", StringComparison.Ordinal) || path.EndsWith("/", StringComparison.Ordinal)
-                ? path
-                : path + "\\";
         }
 
         private static string BuildContentXml()

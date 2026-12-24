@@ -49,15 +49,15 @@ namespace PedLoader.Installer
 
             if (File.Exists(path))
             {
-                try { lines.AddRange(File.ReadAllLines(path)); }
-                catch { }
+                // Never overwrite an existing config we could not read.
+                lines.AddRange(File.ReadAllLines(path));
             }
 
             if (lines.Count == 0)
             {
                 lines.Add("; PedLoader configuration");
                 lines.Add("; MenuKey / MenuKey2: a letter, a digit, F1-F12, or a key name such as INSERT, HOME, PGUP.");
-                lines.Add("; Language: en, ar, ru, es.  AccentColor / TextColor: RRGGBB hex.");
+                lines.Add("; Language: en, ar, ru, es, de, pt, zh.  AccentColor / TextColor: RRGGBB hex.");
                 lines.Add("; AutoSpawn: comma separated model names spawned on game start.");
                 lines.Add("");
                 lines.Add("[General]");
@@ -89,7 +89,18 @@ namespace PedLoader.Installer
             var directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
-            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+            var tempPath = path + ".tmp";
+            try
+            {
+                File.WriteAllLines(tempPath, lines, new UTF8Encoding(false));
+                if (File.Exists(path)) File.Replace(tempPath, path, null);
+                else File.Move(tempPath, path);
+            }
+            catch
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                throw;
+            }
         }
 
         public static Dictionary<string, string> ReadAll(string path)

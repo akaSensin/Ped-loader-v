@@ -115,24 +115,49 @@ namespace PedLoader.Manager
             }
         }
 
-        /// <summary>Applies the accent/text colours chosen by the user to the active palette.</summary>
-        public static void ApplyCustomColors(Color accent, Color? text)
-        {
-            // Ignore pure monochrome defaults so switching themes cleanly mirrors them.
-            bool isDefaultDarkWhite = accent.R >= 242 && accent.G >= 242 && accent.B >= 242;
-            bool isDefaultLightBlack = accent.R <= 26 && accent.G <= 26 && accent.B <= 26;
-            _customAccent = (isDefaultDarkWhite || isDefaultLightBlack) ? (Color?)null : accent;
+        public static bool HasCustomAccent { get { return _customAccent.HasValue; } }
+        public static bool HasCustomText { get { return _customText.HasValue; } }
 
-            Current.Accent = accent;
-            Current.OnAccent = ContrastFor(accent);
+        /// <summary>Applies the accent/text colours chosen by the user to the active palette.</summary>
+        public static void ApplyCustomColors(Color? accent, Color? text)
+        {
+            if (accent.HasValue)
+            {
+                // Ignore pure monochrome defaults so switching themes cleanly mirrors them
+                // instead of placing white buttons on a light background (or vice versa).
+                bool isDefaultDarkWhite = accent.Value.R >= 242 && accent.Value.G >= 242 && accent.Value.B >= 242;
+                bool isDefaultLightBlack = accent.Value.R <= 30 && accent.Value.G <= 30 && accent.Value.B <= 30;
+                if (isDefaultDarkWhite || isDefaultLightBlack)
+                {
+                    _customAccent = null;
+                    Current.Accent = Current.IsDark ? Color.FromArgb(244, 244, 245) : Color.FromArgb(24, 24, 28);
+                    Current.OnAccent = Current.IsDark ? Color.FromArgb(9, 9, 11) : Color.FromArgb(255, 255, 255);
+                }
+                else
+                {
+                    _customAccent = accent.Value;
+                    Current.Accent = accent.Value;
+                    Current.OnAccent = ContrastFor(accent.Value);
+                }
+            }
 
             if (text.HasValue)
             {
-                _customText = text.Value;
-                bool textIsLight = PerceivedLuminance(text.Value) > 0.55f;
-                Current.Text = (textIsLight == Current.IsDark)
-                    ? text.Value
-                    : (Current.IsDark ? Color.FromArgb(244, 244, 245) : Color.FromArgb(24, 24, 28));
+                bool isDefaultDarkWhite = text.Value.R >= 242 && text.Value.G >= 242 && text.Value.B >= 242;
+                bool isDefaultLightBlack = text.Value.R <= 30 && text.Value.G <= 30 && text.Value.B <= 30;
+                if (isDefaultDarkWhite || isDefaultLightBlack)
+                {
+                    _customText = null;
+                    Current.Text = Current.IsDark ? Color.FromArgb(244, 244, 245) : Color.FromArgb(24, 24, 28);
+                }
+                else
+                {
+                    _customText = text.Value;
+                    bool textIsLight = PerceivedLuminance(text.Value) > 0.55f;
+                    Current.Text = (textIsLight == Current.IsDark)
+                        ? text.Value
+                        : (Current.IsDark ? Color.FromArgb(244, 244, 245) : Color.FromArgb(24, 24, 28));
+                }
             }
         }
 

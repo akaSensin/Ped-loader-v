@@ -15,9 +15,18 @@ namespace PedLoader.Manager
     /// </summary>
     internal static class WicImageLoader
     {
-        public static Bitmap Load(string path, out bool hasAlpha)
+        private const long MaxFileBytes = 50L * 1024 * 1024;
+        private const int MaxDimension = 8192;
+        private const long MaxPixels = 64L * 1000 * 1000;
+        private const int ExifOrientationId = 0x0112;
+
+        public static Bitmap Load(string path, out bool hasAlpha, int maxSide = 0)
         {
             hasAlpha = false;
+            var info = new FileInfo(path);
+            if (info.Length <= 0) throw new InvalidDataException("Image file is empty.");
+            if (info.Length > MaxFileBytes) throw new InvalidDataException("Image file is too large (max 50 MB).");
+
             var ext = Path.GetExtension(path).ToLowerInvariant();
             if (ext != ".webp")
             {
@@ -25,16 +34,53 @@ namespace PedLoader.Manager
                 using (var ms = new MemoryStream(bytes))
                 using (var temp = Image.FromStream(ms))
                 {
+                    ValidateDimensions(temp.Width, temp.Height);
                     hasAlpha = ext == ".png";
-                    return new Bitmap(temp);
+                    var bmp = new Bitmap(temp);
+                    ApplyExifOrientation(temp, bmp);
+                    return bmp;
                 }
             }
 
             hasAlpha = true;
-            return LoadWithWic(path);
+            return LoadWithWic(path, maxSide);
         }
 
-        private static Bitmap LoadWithWic(string path)
+        private static void ValidateDimensions(int width, int height)
+        {
+            if (width <= 0 || height <= 0 ||
+                width > MaxDimension || height > MaxDimension ||
+                (long)width * height > MaxPixels)
+            {
+                throw new InvalidDataException("Image dimensions are invalid or too large (max 8192px / 64 MP).");
+            }
+        }
+
+        private static void ApplyExifOrientation(Image source, Bitmap target)
+        {
+            try
+            {
+                var prop = Array.Find(source.PropertyItems, p => p.Id == ExifOrientationId);
+                if (prop == null || prop.Value == null || prop.Value.Length < 2) return;
+                int orientation = BitConverter.ToUInt16(prop.Value, 0);
+                switch (orientation)
+                {
+                    case 2: target.RotateFlip(RotateFlipType.RotateNoneFlipX); break;
+                    case 3: target.RotateFlip(RotateFlipType.Rotate180FlipNone); break;
+                    case 4: target.RotateFlip(RotateFlipType.Rotate180FlipX); break;
+                    case 5: target.RotateFlip(RotateFlipType.Rotate90FlipX); break;
+                    case 6: target.RotateFlip(RotateFlipType.Rotate90FlipNone); break;
+                    case 7: target.RotateFlip(RotateFlipType.Rotate270FlipX); break;
+                    case 8: target.RotateFlip(RotateFlipType.Rotate270FlipNone); break;
+                }
+            }
+            catch
+            {
+                // Ignore malformed EXIF metadata.
+            }
+        }
+
+        private static Bitmap LoadWithWic(string path, int maxSide)
         {
             try
             {
@@ -49,11 +95,19 @@ namespace PedLoader.Manager
                     if (decoder.Frames.Count == 0)
                         throw new InvalidDataException("Image contains no frames.");
 
-                    var source = decoder.Frames[0];
-                    if (source.PixelWidth <= 0 || source.PixelHeight <= 0 ||
-                        source.PixelWidth > 16384 || source.PixelHeight > 16384)
+                    BitmapSource source = decoder.Frames[0];
+                    ValidateDimensions(source.PixelWidth, source.PixelHeight);
+
+                    if (maxSide > 0)
                     {
-                        throw new InvalidDataException("Image dimensions are invalid.");
+                        int longest = Math.Max(source.PixelWidth, source.PixelHeight);
+                        if (longest > maxSide)
+                        {
+                            double scale = (double)maxSide / longest;
+                            var transformed = new TransformedBitmap(source, new ScaleTransform(scale, scale));
+                            transformed.Freeze();
+                            source = transformed;
+                        }
                     }
 
                     var converted = new FormatConvertedBitmap();

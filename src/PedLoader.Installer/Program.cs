@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace PedLoader.Installer
@@ -26,13 +25,6 @@ namespace PedLoader.Installer
     internal static class Program
     {
         private static int Main(string[] args)
-        {
-            EmbeddedDeps.Register();
-            return Run(args);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int Run(string[] args)
         {
             try { Console.OutputEncoding = Encoding.UTF8; }
             catch { /* No console attached (for example when started from a shortcut). */ }

@@ -214,8 +214,11 @@ namespace PedLoader.Installer
                         ped.ProfileExplicit = true;
                         break;
                     case "isstreamedgfx":
-                        ped.IsStreamedGfx = value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                                            value.Equals("1", StringComparison.OrdinalIgnoreCase);
+                        if (value.Length == 0 || value.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                            ped.IsStreamedGfx = null;
+                        else
+                            ped.IsStreamedGfx = value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
+                                                value.Equals("1", StringComparison.OrdinalIgnoreCase);
                         break;
                     case "meta":
                         var mode = value.ToLowerInvariant();

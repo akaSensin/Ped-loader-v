@@ -27,15 +27,6 @@
     <ProjectReference Include="..\..\CodeWalker-master\CodeWalker.Core\CodeWalker.Core.csproj" />
   </ItemGroup>
 
-  <Target Name="EmbedManagedDlls" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CreateManifestResourceNames">
-    <ItemGroup>
-      <EmbeddedResource Include="@(ReferenceCopyLocalPaths)"
-                        Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'">
-        <LogicalName>PedLoader.Deps.%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)</LogicalName>
-      </EmbeddedResource>
-    </ItemGroup>
-  </Target>
-
   <Target Name="TrimCodeWalkerOutput" AfterTargets="Build">
     <Delete Files="$(OutDir)CodeWalker.Core.pdb;$(OutDir)ShadersGen9Conversion.xml;$(OutDir)strings.txt" ContinueOnError="true" />
   </Target>

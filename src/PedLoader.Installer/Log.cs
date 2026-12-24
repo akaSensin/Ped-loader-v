@@ -15,35 +15,38 @@ namespace PedLoader.Installer
 
         public static void Init(string path, bool verbose, bool append = false)
         {
-            _path = path;
-            _verbose = verbose;
-
-            if (string.IsNullOrEmpty(path)) return;
-
-            try
+            lock (Sync)
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                using (var sw = new StreamWriter(path, append, new UTF8Encoding(false)))
+                _path = path;
+                _verbose = verbose;
+
+                if (string.IsNullOrEmpty(path)) return;
+
+                try
                 {
-                    if (!append)
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    using (var sw = new StreamWriter(path, append, new UTF8Encoding(false)))
                     {
-                        sw.WriteLine("PedLoader installer log");
-                        sw.WriteLine("Started: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-                        sw.WriteLine("============================================================");
-                    }
-                    else
-                    {
-                        sw.WriteLine();
-                        sw.WriteLine("============================================================");
-                        sw.WriteLine("Session started: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-                        sw.WriteLine("============================================================");
+                        if (!append)
+                        {
+                            sw.WriteLine("PedLoader installer log");
+                            sw.WriteLine("Started: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                            sw.WriteLine("============================================================");
+                        }
+                        else
+                        {
+                            sw.WriteLine();
+                            sw.WriteLine("============================================================");
+                            sw.WriteLine("Session started: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                            sw.WriteLine("============================================================");
+                        }
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine("WARNING: could not create log file: " + ex.Message);
-                _path = null;
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine("WARNING: could not create log file: " + ex.Message);
+                    _path = null;
+                }
             }
         }
 

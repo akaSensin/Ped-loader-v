@@ -54,7 +54,7 @@ namespace PedLoader.Installer
                     : "not built yet");
             if (!dlcExists)
             {
-                problems.Add("No dlc.rpf yet. Add your peds, then click Build & install (or run PedLoader.Install.exe).");
+                problems.Add("No dlc.rpf yet. Add your peds, then click Build & install in Ped Loader V.");
             }
             else
             {
@@ -207,8 +207,7 @@ namespace PedLoader.Installer
                 var text = Encoding.UTF8.GetString(data);
                 if (text.IndexOf('\0') >= 0) return null; // undecrypted content
 
-                return text.IndexOf("dlcpacks:/pedloader", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                       text.IndexOf("dlc_pedloader", StringComparison.OrdinalIgnoreCase) >= 0;
+                return DlcRegistrar.ContainsActiveEntry(text);
             }
             catch
             {

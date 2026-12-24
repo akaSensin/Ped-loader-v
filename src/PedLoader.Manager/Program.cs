@@ -1,30 +1,14 @@
 using System;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using PedLoader.Installer;
 
 namespace PedLoader.Manager
 {
     internal static class Program
     {
-        [DllImport("user32.dll")]
-        private static extern bool SetProcessDPIAware();
-
         [STAThread]
         private static void Main()
         {
-            EmbeddedDeps.Register();
-            Run();
-        }
-
-        // Keep MainForm in a separate non-inlined method so the CLR does not try
-        // to resolve embedded dependencies before AssemblyResolve is registered.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void Run()
-        {
-            try { SetProcessDPIAware(); } catch { }
-
+            // Keep default Windows DPI scaling so fixed-pixel custom controls never clip at 125%-200%.
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

@@ -93,7 +93,11 @@ namespace PedLoader.Manager
         public static GraphicsPath CreateRoundedRect(RectangleF bounds, float radius)
         {
             var path = new GraphicsPath();
-            if (radius <= 0.1f || bounds.Width <= 0 || bounds.Height <= 0)
+            if (bounds.Width <= 0f || bounds.Height <= 0f)
+            {
+                return path;
+            }
+            if (radius <= 0.1f)
             {
                 path.AddRectangle(bounds);
                 return path;
@@ -115,6 +119,7 @@ namespace PedLoader.Manager
 
         public static void FillRoundedRect(Graphics g, Color color, RectangleF bounds, float radius)
         {
+            if (bounds.Width <= 0f || bounds.Height <= 0f) return;
             using (var path = CreateRoundedRect(bounds, radius))
             using (var brush = new SolidBrush(color))
             {
@@ -127,6 +132,7 @@ namespace PedLoader.Manager
 
         public static void DrawRoundedRect(Graphics g, Color color, RectangleF bounds, float radius, float width = 1f)
         {
+            if (bounds.Width <= 0f || bounds.Height <= 0f) return;
             using (var path = CreateRoundedRect(bounds, radius))
             using (var pen = new Pen(color, width))
             {

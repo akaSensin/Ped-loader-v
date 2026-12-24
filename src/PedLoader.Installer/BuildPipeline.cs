@@ -171,7 +171,7 @@ namespace PedLoader.Installer
                 return result;
             }
 
-            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6);
             var buildRoot = Path.Combine(runtimeDir, ".build-" + stamp);
             var packDirectory = Path.Combine(buildRoot, PackBuilder.PackName);
 
@@ -196,6 +196,7 @@ namespace PedLoader.Installer
             var finalDir = Path.Combine(dlcRoot, PackBuilder.PackName);
             var finalDlc = Path.Combine(finalDir, "dlc.rpf");
             result.PackPath = finalDlc;
+            var incoming = finalDlc + ".new";
 
             try
             {
@@ -206,7 +207,6 @@ namespace PedLoader.Installer
                 }
                 else
                 {
-                    var incoming = finalDlc + ".new";
                     File.Copy(Path.Combine(packDirectory, "dlc.rpf"), incoming, true);
                     if (File.Exists(finalDlc)) File.Replace(incoming, finalDlc, null);
                     else File.Move(incoming, finalDlc);
@@ -215,6 +215,7 @@ namespace PedLoader.Installer
             }
             catch (Exception ex)
             {
+                try { if (File.Exists(incoming)) File.Delete(incoming); } catch { }
                 Log.Error("Could not install the pack: " + ex.Message);
                 Log.Info("The built pack is still available at " + Path.Combine(packDirectory, "dlc.rpf"));
                 result.ExitCode = ExitError;
@@ -224,7 +225,18 @@ namespace PedLoader.Installer
             if (!request.DryRun)
             {
                 var indexPath = Path.Combine(runtimeDir, "peds.index");
-                File.WriteAllText(indexPath, BuildIndex(validPeds), new UTF8Encoding(false));
+                var indexTemp = indexPath + ".tmp";
+                try
+                {
+                    File.WriteAllText(indexTemp, BuildIndex(validPeds), new UTF8Encoding(false));
+                    if (File.Exists(indexPath)) File.Replace(indexTemp, indexPath, null);
+                    else File.Move(indexTemp, indexPath);
+                }
+                catch
+                {
+                    try { if (File.Exists(indexTemp)) File.Delete(indexTemp); } catch { }
+                    throw;
+                }
                 Log.Info("Wrote " + indexPath);
 
                 WriteDefaultConfig(Path.Combine(runtimeDir, "PedLoader.ini"));
@@ -232,6 +244,7 @@ namespace PedLoader.Installer
             }
 
             CleanupBuild(buildRoot);
+            CleanupStaleBuilds(runtimeDir);
 
             if (request.NoRegister)
             {
@@ -294,6 +307,12 @@ namespace PedLoader.Installer
 
         public static void LoadGameKeys(string gameDir)
         {
+            if (GTA5Keys.PC_AES_KEY != null && GTA5Keys.PC_AES_KEY.Length > 0)
+            {
+                Log.Debug("Reusing cached GTA V RPF keys.");
+                return;
+            }
+
             var exePath = Path.Combine(gameDir, "GTA5.exe");
             if (!File.Exists(exePath))
             {
@@ -354,7 +373,7 @@ namespace PedLoader.Installer
                 "; PGUP, PGDN, SPACE, ENTER, TAB, ESC, LSHIFT, RSHIFT, LCTRL, RCTRL, LALT, RALT and arrow keys.\r\n" +
                 "; Leave MenuKey2 empty to use only one key.\r\n" +
                 ";\r\n" +
-                "; Language: en, ar, ru or es (in-game menu and the manager).\r\n" +
+                "; Language: en, ar, ru, es, de, pt or zh (in-game menu and the manager).\r\n" +
                 "; AccentColor / TextColor: RRGGBB hex. Default is a black panel with white text.\r\n" +
                 "; AutoSpawn: comma separated model names spawned when the game starts.\r\n" +
                 "; AutoSpawnRole: None, Follower or Guard.  AutoSpawnNaked: true/false.\r\n" +
@@ -436,21 +455,33 @@ namespace PedLoader.Installer
         }
 
         /// <summary>
-        /// The ASI must sit in the game root, but this tool may live in &lt;game&gt;\PedLoader\.
-        /// Look beside the executable first, then one and two folders up.
+        /// Only check beside the Manager executable so an older PedLoader.asi in a parent
+        /// folder can never silently overwrite a newer ASI in the game directory.
         /// </summary>
         private static string FindAsiSource()
         {
-            var start = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
-            var current = start;
+            var candidate = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PedLoader.asi");
+            return File.Exists(candidate) ? candidate : null;
+        }
 
-            for (int i = 0; i < 4 && current != null; i++, current = current.Parent)
+        private static void CleanupStaleBuilds(string runtimeDir)
+        {
+            try
             {
-                var candidate = Path.Combine(current.FullName, "PedLoader.asi");
-                if (File.Exists(candidate)) return candidate;
+                var cutoff = DateTime.UtcNow.AddDays(-1);
+                foreach (var dir in Directory.GetDirectories(runtimeDir, ".build-*"))
+                {
+                    try
+                    {
+                        if (Directory.GetLastWriteTimeUtc(dir) < cutoff)
+                        {
+                            Directory.Delete(dir, true);
+                        }
+                    }
+                    catch { }
+                }
             }
-
-            return null;
+            catch { }
         }
 
         private static void CleanupBuild(string buildRoot)

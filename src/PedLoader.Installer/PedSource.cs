@@ -222,8 +222,7 @@ namespace PedLoader.Installer
 
         private static string ExplainMissingModel(string folder)
         {
-            var hasDrawables = Directory
-                .GetFiles(folder, "*", SearchOption.AllDirectories)
+            bool hasDrawables = EnumerateFilesSafe(folder)
                 .Any(file => ComponentExtensions.Contains(Path.GetExtension(file).ToLowerInvariant()));
 
             if (hasDrawables)
@@ -236,6 +235,27 @@ namespace PedLoader.Installer
             return "No .yft file was found in this folder or its parent.\r\n\r\n" +
                    "A ped model needs exactly one .yft (the character file). Check that you picked the ped " +
                    "folder itself, not the ZIP file, and that the .yft was not left behind when unzipping.";
+        }
+
+        internal static IEnumerable<string> EnumerateFilesSafe(string root)
+        {
+            var stack = new Stack<string>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var dir = stack.Pop();
+                string[] files = null;
+                try { files = Directory.GetFiles(dir); }
+                catch { continue; }
+
+                foreach (var file in files) yield return file;
+
+                string[] subdirs = null;
+                try { subdirs = Directory.GetDirectories(dir); }
+                catch { continue; }
+
+                foreach (var subdir in subdirs) stack.Push(subdir);
+            }
         }
     }
 }

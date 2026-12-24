@@ -1,10 +1,9 @@
-# Builds PedLoader (ASI + CLI installer + GUI manager) and stages dist\PedLoader.
+# Builds Ped Loader V (ASI + GUI manager) and stages dist\PedLoader.
 # Requirements: .NET SDK, Visual Studio with the C++ x64 toolset, ScriptHook V SDK in "Scripthook v sdk".
 #
 # If PowerShell blocks scripts on your machine, run the same commands manually (see README.md).
 
 param(
-    [switch]$SkipInstaller,
     [switch]$SkipManager,
     [switch]$SkipAsi
 )
@@ -23,15 +22,6 @@ function Copy-ToDist([string]$source, [string]$name = $null) {
     Copy-Item $source (Join-Path $dist $name) -Force
 }
 
-if (-not $SkipInstaller) {
-    Write-Host 'Building PedLoader.Install (C#)...'
-    dotnet build (Join-Path $root 'src\PedLoader.Installer\PedLoader.Installer.csproj') -c Release -v minimal
-    if (-not $?) { throw 'Installer build failed.' }
-
-    $installerOut = Join-Path $root 'src\PedLoader.Installer\bin\Release\net48'
-    Copy-ToDist (Join-Path $installerOut 'PedLoader.Install.exe')
-}
-
 if (-not $SkipManager) {
     Write-Host 'Building PedLoader.Manager (C# GUI)...'
     dotnet build (Join-Path $root 'src\PedLoader.Manager\PedLoader.Manager.csproj') -c Release -v minimal
@@ -39,6 +29,10 @@ if (-not $SkipManager) {
 
     $managerOut = Join-Path $root 'src\PedLoader.Manager\bin\Release\net48'
     Copy-ToDist (Join-Path $managerOut 'PedLoader.Manager.exe')
+    Copy-ToDist (Join-Path $managerOut 'PedLoader.Manager.exe.config')
+    Copy-ToDist (Join-Path $managerOut 'CodeWalker.Core.dll')
+    Copy-ToDist (Join-Path $managerOut 'SharpDX.dll')
+    Copy-ToDist (Join-Path $managerOut 'SharpDX.Mathematics.dll')
 }
 
 if (-not $SkipAsi) {

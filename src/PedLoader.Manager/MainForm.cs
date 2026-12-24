@@ -98,6 +98,7 @@ namespace PedLoader.Manager
         private Control _pedTopBar;
         private Image _headerIcon;
         private bool _applyingLanguage;
+        private int _logLineCount;
 
         public MainForm()
         {
@@ -131,6 +132,7 @@ namespace PedLoader.Manager
         {
             if (disposing)
             {
+                Log.LineWritten -= OnLogLine;
                 _headerIcon?.Dispose();
                 _headerIcon = null;
                 _picPreview.Image?.Dispose();
@@ -138,6 +140,18 @@ namespace PedLoader.Manager
                 _tips.Dispose();
             }
             base.Dispose(disposing);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (_building)
+            {
+                MessageBox.Show(this, "A build is still running. Please wait for it to finish before closing.",
+                    "Ped Loader V", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                e.Cancel = true;
+                return;
+            }
+            base.OnFormClosing(e);
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -308,7 +322,9 @@ namespace PedLoader.Manager
                 _cboLanguage.Location = new Point(x - _cboLanguage.Width, cy + 1);
 
                 _lblVersion.Location = new Point(_lblTitle.Right + 8, 21);
-                _lblGame.Width = Math.Max(100, _cboLanguage.Left - _lblGame.Left - 14);
+                _lblVersion.Visible = _lblVersion.Right < _cboLanguage.Left - 8;
+                _lblGame.Width = Math.Max(0, _cboLanguage.Left - _lblGame.Left - 14);
+                _lblGame.Visible = _lblGame.Width >= 40;
             };
             panel.Resize += (s, e) => _layoutHeader();
 
@@ -321,7 +337,10 @@ namespace PedLoader.Manager
 
             var topBar = new Panel { Dock = DockStyle.Top, Height = 24, Tag = "transparent" };
             _pedTopBar = topBar;
+            _lblPedSection.AutoSize = false;
+            _lblPedSection.AutoEllipsis = true;
             _lblPedSection.Location = new Point(2, 4);
+            _lblPedSection.Size = new Size(200, 16);
 
             _lblPedCount.Text = "0";
             _lblPedCount.Font = Styling.Badge;
@@ -338,7 +357,11 @@ namespace PedLoader.Manager
                     new Rectangle(0, 0, _lblPedCount.Width, _lblPedCount.Height), p.TextMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
             };
-            topBar.Resize += (s, e) => _lblPedCount.Location = new Point(topBar.Width - _lblPedCount.Width - 2, 2);
+            topBar.Resize += (s, e) =>
+            {
+                _lblPedCount.Location = new Point(topBar.Width - _lblPedCount.Width - 2, 2);
+                _lblPedSection.Width = Math.Max(40, _lblPedCount.Left - _lblPedSection.Left - 8);
+            };
             topBar.Controls.Add(_lblPedSection);
             topBar.Controls.Add(_lblPedCount);
 
@@ -507,8 +530,6 @@ namespace PedLoader.Manager
             {
                 if (_suppress || _selected == null) return;
                 _selectedDirty = true;
-                _selected.IsStreamedGfx = _cboLayout.SelectedIndex == 0 ? (bool?)null
-                    : _cboLayout.SelectedIndex == 1;
             };
 
             _lblKind.AutoEllipsis = true;
@@ -683,7 +704,9 @@ namespace PedLoader.Manager
                 int rightEdge = Math.Min(_btnCheck.Left, _chkDryRun.Left);
 
                 _lblBuildHint.Location = new Point(_btnBuild.Right + 16, 12);
-                _lblBuildHint.Size = new Size(Math.Max(100, rightEdge - _btnBuild.Right - 30), card.Height - 24);
+                int hintW = rightEdge - _btnBuild.Right - 30;
+                _lblBuildHint.Size = new Size(Math.Max(0, hintW), card.Height - 24);
+                _lblBuildHint.Visible = hintW >= 60;
             };
             card.Resize += (s, e) => _layoutActionBar();
 
@@ -721,7 +744,7 @@ namespace PedLoader.Manager
             _btnCopyLog.Click += (s, e) => CopyLog();
 
             _btnClearLog.Size = new Size(64, 22);
-            _btnClearLog.Click += (s, e) => _txtLog.Clear();
+            _btnClearLog.Click += (s, e) => { _txtLog.Clear(); _logLineCount = 0; };
 
             _btnOpenLog.Size = new Size(82, 22);
             _btnOpenLog.Click += (s, e) => OpenLogFile();
@@ -883,8 +906,22 @@ namespace PedLoader.Manager
             UpdateThemeButton();
             RefreshSwatches();
             UpdateStatusAppearance();
+            UpdateDetailColors();
             _list.Invalidate();
-            ShowSelected();
+        }
+
+        private void UpdateDetailColors()
+        {
+            if (_selected == null) return;
+            _lblKind.ForeColor = _selected.DetectedKind == "animal"
+                ? Theme.Current.Warning
+                : Theme.Current.Text;
+            _lblMeta.ForeColor = !string.IsNullOrEmpty(_selected.Error)
+                ? Theme.Current.Danger
+                : (_selected.DetectedKind == "animal" && _selected.SourceItem == null
+                    ? Theme.Current.Warning
+                    : Theme.Current.TextMuted);
+            _lblFiles.ForeColor = Theme.Current.TextMuted;
         }
 
         private void RefreshSwatches()
@@ -912,24 +949,33 @@ namespace PedLoader.Manager
 
         private void SaveTheme()
         {
+            var updates = new Dictionary<string, string> { ["Theme"] = Theme.Current.Name };
+            if (!string.IsNullOrWhiteSpace(_gameDir)) updates["GameFolder"] = _gameDir;
+            SaveSettings(updates);
+        }
+
+        private void SaveSettings(IDictionary<string, string> updates)
+        {
             try
             {
                 var lines = new List<string>();
                 if (File.Exists(_settingsPath)) lines.AddRange(File.ReadAllLines(_settingsPath));
 
-                lines.RemoveAll(l => l.StartsWith("Theme=", StringComparison.OrdinalIgnoreCase));
-                lines.Add("Theme=" + Theme.Current.Name);
-
-                if (!string.IsNullOrWhiteSpace(_gameDir))
+                foreach (var pair in updates)
                 {
-                    lines.RemoveAll(l => l.StartsWith("GameFolder=", StringComparison.OrdinalIgnoreCase));
-                    lines.Add("GameFolder=" + _gameDir);
+                    lines.RemoveAll(l => l.StartsWith(pair.Key + "=", StringComparison.OrdinalIgnoreCase));
+                    var clean = (pair.Value ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+                    if (!string.IsNullOrWhiteSpace(clean)) lines.Add(pair.Key + "=" + clean);
                 }
 
-                File.WriteAllLines(_settingsPath, lines);
+                var temp = _settingsPath + ".tmp";
+                File.WriteAllLines(temp, lines);
+                if (File.Exists(_settingsPath)) File.Replace(temp, _settingsPath, null);
+                else File.Move(temp, _settingsPath);
             }
             catch
             {
+                try { var temp = _settingsPath + ".tmp"; if (File.Exists(temp)) File.Delete(temp); } catch { }
                 // Settings are a convenience; never fail the UI over them.
             }
         }
@@ -1087,7 +1133,7 @@ namespace PedLoader.Manager
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
                 if (accent) Theme.ApplyCustomColors(dialog.Color, null);
-                else Theme.ApplyCustomColors(Theme.Current.Accent, dialog.Color);
+                else Theme.ApplyCustomColors(null, dialog.Color);
 
                 ApplyTheme();
                 SaveColors();
@@ -1109,8 +1155,8 @@ namespace PedLoader.Manager
             {
                 PedLoaderIni.Write(IniPath, new Dictionary<string, string>
                 {
-                    ["AccentColor"] = ToHex(Theme.Current.Accent),
-                    ["TextColor"] = ToHex(Theme.Current.Text)
+                    ["AccentColor"] = Theme.HasCustomAccent ? ToHex(Theme.Current.Accent) : string.Empty,
+                    ["TextColor"] = Theme.HasCustomText ? ToHex(Theme.Current.Text) : string.Empty
                 });
             }
             catch (Exception ex)
@@ -1174,16 +1220,34 @@ namespace PedLoader.Manager
 
             values.TryGetValue("AccentColor", out var accentHex);
             values.TryGetValue("TextColor", out var textHex);
-            var accent = FromHex(accentHex, Theme.Current.Accent);
-            var text = FromHex(textHex, Theme.Current.Text);
+            Color? accent = !string.IsNullOrWhiteSpace(accentHex) ? TryFromHex(accentHex) : null;
+            Color? text = !string.IsNullOrWhiteSpace(textHex) ? TryFromHex(textHex) : null;
 
-            if (!string.IsNullOrWhiteSpace(accentHex) || !string.IsNullOrWhiteSpace(textHex))
+            if (accent.HasValue || text.HasValue)
             {
                 Theme.ApplyCustomColors(accent, text);
             }
 
             ApplyLanguage();
             ApplyTheme();
+        }
+
+        private static Color? TryFromHex(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            var text = value.Trim().TrimStart('#');
+            if (text.Length != 6) return null;
+            try
+            {
+                int r = Convert.ToInt32(text.Substring(0, 2), 16);
+                int g = Convert.ToInt32(text.Substring(2, 2), 16);
+                int b = Convert.ToInt32(text.Substring(4, 2), 16);
+                return Color.FromArgb(r, g, b);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private void RefreshAutoSpawnCache()
@@ -1252,21 +1316,23 @@ namespace PedLoader.Manager
 
         private void SetGameFolder(string dir)
         {
-            _gameDir = GameLocator.Normalize(dir);
-            _pedsRoot = BuildPipeline.DefaultPedsRoot(_gameDir);
-
-            _lblGame.Text = "GTA V  ·  " + _gameDir;
+            var normalized = GameLocator.Normalize(dir);
+            var pedsRoot = BuildPipeline.DefaultPedsRoot(normalized);
 
             try
             {
-                Directory.CreateDirectory(_pedsRoot);
-                PedIni.WriteReadme(_pedsRoot);
+                Directory.CreateDirectory(pedsRoot);
+                PedIni.WriteReadme(pedsRoot);
             }
             catch (Exception ex)
             {
-                SetStatus("Cannot create " + _pedsRoot + ": " + ex.Message, "danger");
+                SetStatus("Cannot create " + pedsRoot + ": " + ex.Message, "danger");
                 return;
             }
+
+            _gameDir = normalized;
+            _pedsRoot = pedsRoot;
+            _lblGame.Text = "GTA V  ·  " + _gameDir;
 
             var runtimeDir = Path.Combine(_gameDir, "PedLoader");
             try { Directory.CreateDirectory(runtimeDir); } catch { }
@@ -1295,27 +1361,36 @@ namespace PedLoader.Manager
 
         private void OnLogLine(string line)
         {
-            if (IsDisposed) return;
+            if (IsDisposed || Disposing || !IsHandleCreated) return;
             if (InvokeRequired)
             {
                 try { BeginInvoke(new Action<string>(OnLogLine), line); } catch { }
                 return;
             }
+            if (_txtLog.IsDisposed) return;
 
             _txtLog.AppendText(line + Environment.NewLine);
+            _logLineCount++;
 
-            if (_txtLog.Lines.Length > 4000)
+            if (_logLineCount > 4000)
             {
-                var keep = _txtLog.Lines.Skip(_txtLog.Lines.Length - 3000).ToArray();
-                _txtLog.Lines = keep;
-                _txtLog.SelectionStart = _txtLog.TextLength;
-                _txtLog.ScrollToCaret();
+                var text = _txtLog.Text;
+                int drop = _logLineCount - 3000;
+                int idx = -1;
+                for (int i = 0; i < drop; i++)
+                {
+                    idx = text.IndexOf('\n', idx + 1);
+                    if (idx < 0) break;
+                }
+                if (idx >= 0)
+                {
+                    _txtLog.Text = text.Substring(idx + 1);
+                    _logLineCount = 3000;
+                }
             }
-            else
-            {
-                _txtLog.SelectionStart = _txtLog.TextLength;
-                _txtLog.ScrollToCaret();
-            }
+
+            _txtLog.SelectionStart = _txtLog.TextLength;
+            _txtLog.ScrollToCaret();
         }
 
         private void ReloadPeds()
@@ -1371,6 +1446,7 @@ namespace PedLoader.Manager
             if (_pedTopBar != null)
             {
                 _lblPedCount.Location = new Point(_pedTopBar.Width - _lblPedCount.Width - 2, 2);
+                _lblPedSection.Width = Math.Max(40, _lblPedCount.Left - _lblPedSection.Left - 8);
             }
             _lblPedCount.Invalidate();
 
@@ -1548,20 +1624,7 @@ namespace PedLoader.Manager
 
         private void SaveSetting(string key, string value)
         {
-            try
-            {
-                var lines = new List<string>();
-                if (File.Exists(_settingsPath)) lines.AddRange(File.ReadAllLines(_settingsPath));
-
-                lines.RemoveAll(l => l.StartsWith(key + "=", StringComparison.OrdinalIgnoreCase));
-                if (!string.IsNullOrWhiteSpace(value)) lines.Add(key + "=" + value);
-
-                File.WriteAllLines(_settingsPath, lines);
-            }
-            catch
-            {
-                // Settings are a convenience; never fail the UI over them.
-            }
+            SaveSettings(new Dictionary<string, string> { [key] = value });
         }
 
         private const string FolderToken = "add this folder";
@@ -1599,14 +1662,16 @@ namespace PedLoader.Manager
 
         private void AddPicked(IList<string> picked)
         {
-            var folders = new List<string>();
+            var explicitFolders = new List<string>();
+            var inferredFolders = new List<string>();
             var models = new List<string>();
+            var modelDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var path in picked)
             {
                 if (Directory.Exists(path))
                 {
-                    folders.Add(path);
+                    explicitFolders.Add(path);
                     continue;
                 }
 
@@ -1614,7 +1679,7 @@ namespace PedLoader.Manager
                 if (name.Equals(FolderToken, StringComparison.OrdinalIgnoreCase))
                 {
                     var parent = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrWhiteSpace(parent)) folders.Add(parent);
+                    if (!string.IsNullOrWhiteSpace(parent)) explicitFolders.Add(parent);
                     continue;
                 }
 
@@ -1622,29 +1687,39 @@ namespace PedLoader.Manager
                 if (extension == ".yft")
                 {
                     models.Add(path);
+                    var dir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrWhiteSpace(dir)) modelDirs.Add(Path.GetFullPath(dir));
                 }
                 else if (extension == ".ydd" || extension == ".ytd" || extension == ".ymt" || extension == ".yld")
                 {
                     var parent = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrWhiteSpace(parent)) folders.Add(parent);
+                    if (!string.IsNullOrWhiteSpace(parent)) inferredFolders.Add(parent);
                 }
                 else if (File.Exists(path))
                 {
                     var parent = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrWhiteSpace(parent)) folders.Add(parent);
+                    if (!string.IsNullOrWhiteSpace(parent)) inferredFolders.Add(parent);
                 }
             }
 
             var remembered = models.Count > 0
                 ? Path.GetDirectoryName(models[0])
-                : folders.FirstOrDefault();
+                : (explicitFolders.FirstOrDefault() ?? inferredFolders.FirstOrDefault());
             if (!string.IsNullOrWhiteSpace(remembered)) SaveSetting("LastAddFolder", remembered);
 
             foreach (var model in models) AddPedFromPath(model);
 
-            if (models.Count == 0)
+            foreach (var folder in explicitFolders.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))
+                AddPedFromPath(folder);
+            }
+
+            var explicitSet = new HashSet<string>(
+                explicitFolders.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+            foreach (var folder in inferredFolders.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var full = Path.GetFullPath(folder);
+                if (!modelDirs.Contains(full) && !explicitSet.Contains(full))
                 {
                     AddPedFromPath(folder);
                 }
@@ -1701,9 +1776,10 @@ namespace PedLoader.Manager
                 var pick = AskChoice("This folder contains several ped models. Which one do you want to add?", result.Candidates);
                 if (pick == null) return;
 
-                var chosen = Directory
-                    .GetFiles(Path.GetFullPath(pickedPath), pick + ".yft", SearchOption.AllDirectories)
-                    .FirstOrDefault();
+                var chosen = PedSource.EnumerateFilesSafe(Path.GetFullPath(pickedPath))
+                    .FirstOrDefault(f =>
+                        Path.GetExtension(f).Equals(".yft", StringComparison.OrdinalIgnoreCase) &&
+                        Path.GetFileNameWithoutExtension(f).Equals(pick, StringComparison.OrdinalIgnoreCase));
 
                 if (chosen == null)
                 {
@@ -1800,6 +1876,7 @@ namespace PedLoader.Manager
             try
             {
                 var removedModel = _selected.Model;
+                ClearReadOnlyAttributes(_selected.FolderPath);
                 Directory.Delete(_selected.FolderPath, true);
                 DeleteExistingPreviews(removedModel);
                 Log.Info("Removed ped folder " + _selected.FolderPath);
@@ -1813,14 +1890,37 @@ namespace PedLoader.Manager
             }
         }
 
+        private static void ClearReadOnlyAttributes(string root)
+        {
+            foreach (var file in PedSource.EnumerateFilesSafe(root))
+            {
+                try
+                {
+                    var attr = File.GetAttributes(file);
+                    if ((attr & FileAttributes.ReadOnly) != 0)
+                    {
+                        File.SetAttributes(file, attr & ~FileAttributes.ReadOnly);
+                    }
+                }
+                catch { }
+            }
+        }
+
         private bool IsInsidePedsRoot(string path)
         {
             if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(_pedsRoot)) return false;
 
-            var root = Path.GetFullPath(_pedsRoot).TrimEnd('\\') + "\\";
-            var full = Path.GetFullPath(path).TrimEnd('\\') + "\\";
-            return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
-                   !string.Equals(full, root, StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                var root = Path.GetFullPath(_pedsRoot).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+                var full = Path.GetFullPath(path).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+                return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
+                       !string.Equals(full, root, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private void BuildNow()
@@ -1887,6 +1987,8 @@ namespace PedLoader.Manager
 
         private void OnBuildFinished(Task<BuildResult> task, BuildRequest request)
         {
+            if (IsDisposed || Disposing) return;
+
             _building = false;
             _btnBuild.Enabled = true;
             _btnBuild.Text = Strings.Get("Build");
@@ -1899,9 +2001,10 @@ namespace PedLoader.Manager
             }
             catch (Exception ex)
             {
-                Log.Error("Build failed: " + ex.Message);
+                var root = ex is AggregateException agg ? agg.GetBaseException() : ex;
+                Log.Error("Build failed: " + root.Message);
                 SetStatus("Build failed. See the log.", "danger");
-                MessageBox.Show(this, "Build failed:\r\n\r\n" + ex.Message, "PedLoader",
+                MessageBox.Show(this, "Build failed:\r\n\r\n" + root.Message, "PedLoader",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -2041,7 +2144,7 @@ namespace PedLoader.Manager
                 {
                     Directory.CreateDirectory(PreviewsDir);
                     bool keepAlpha;
-                    using (var source = WicImageLoader.Load(dialog.FileName, out keepAlpha))
+                    using (var source = WicImageLoader.Load(dialog.FileName, out keepAlpha, MaxPreviewSize))
                     {
                         var saveAsPng = keepAlpha;
                         int srcW = source.Width;
@@ -2058,39 +2161,50 @@ namespace PedLoader.Manager
                         }
 
                         var format = saveAsPng ? PixelFormat.Format32bppArgb : PixelFormat.Format24bppRgb;
-                        using (var resized = new Bitmap(dstW, dstH, format))
-                        using (var g = Graphics.FromImage(resized))
+                        var target = Path.Combine(PreviewsDir, _selected.Model + (saveAsPng ? ".png" : ".jpg"));
+                        var tempTarget = target + ".tmp";
+                        try
                         {
-                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                            g.SmoothingMode = SmoothingMode.HighQuality;
-                            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                            g.CompositingQuality = CompositingQuality.HighQuality;
-                            if (!saveAsPng) g.Clear(Color.Black);
-                            g.DrawImage(source, 0, 0, dstW, dstH);
+                            using (var resized = new Bitmap(dstW, dstH, format))
+                            using (var g = Graphics.FromImage(resized))
+                            {
+                                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                                g.SmoothingMode = SmoothingMode.HighQuality;
+                                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                                g.CompositingQuality = CompositingQuality.HighQuality;
+                                if (!saveAsPng) g.Clear(Color.Black);
+                                g.DrawImage(source, 0, 0, dstW, dstH);
 
-                            DeleteExistingPreviews(_selected.Model);
-                            var target = Path.Combine(PreviewsDir, _selected.Model + (saveAsPng ? ".png" : ".jpg"));
-                            if (saveAsPng)
-                            {
-                                resized.Save(target, ImageFormat.Png);
-                            }
-                            else
-                            {
-                                var encoder = ImageCodecInfo.GetImageEncoders()
-                                    .FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
-                                if (encoder != null)
+                                if (saveAsPng)
                                 {
-                                    using (var ep = new EncoderParameters(1))
-                                    {
-                                        ep.Param[0] = new EncoderParameter(Encoder.Quality, 88L);
-                                        resized.Save(target, encoder, ep);
-                                    }
+                                    resized.Save(tempTarget, ImageFormat.Png);
                                 }
                                 else
                                 {
-                                    resized.Save(target, ImageFormat.Jpeg);
+                                    var encoder = ImageCodecInfo.GetImageEncoders()
+                                        .FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
+                                    if (encoder != null)
+                                    {
+                                        using (var ep = new EncoderParameters(1))
+                                        {
+                                            ep.Param[0] = new EncoderParameter(Encoder.Quality, 88L);
+                                            resized.Save(tempTarget, encoder, ep);
+                                        }
+                                    }
+                                    else
+                                    {
+                                        resized.Save(tempTarget, ImageFormat.Jpeg);
+                                    }
                                 }
                             }
+
+                            DeleteExistingPreviews(_selected.Model);
+                            File.Move(tempTarget, target);
+                        }
+                        catch
+                        {
+                            try { if (File.Exists(tempTarget)) File.Delete(tempTarget); } catch { }
+                            throw;
                         }
                     }
 

@@ -160,7 +160,7 @@ namespace PedLoader.Manager
             {
                 var kind = textBox.Tag as string;
                 textBox.BackColor = kind == "log" ? palette.SurfaceLog : palette.Input;
-                textBox.ForeColor = kind == "log" ? palette.Text : palette.Text;
+                textBox.ForeColor = palette.Text;
                 return;
             }
 

@@ -23,19 +23,24 @@ namespace PedLoader.Installer
             }
 
             throw new DirectoryNotFoundException(
-                "GTA V was not found. Run the installer again with: PedLoader.Install.exe --game \"C:\\Path\\To\\Grand Theft Auto V\"");
+                "GTA V was not found. Choose your Grand Theft Auto V folder (containing GTA5.exe) in Ped Loader V.");
         }
 
         public static bool IsGameFolder(string dir)
         {
             if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return false;
-            return File.Exists(Path.Combine(dir, "GTA5.exe")) ||
-                   File.Exists(Path.Combine(dir, "PlayGTAV.exe"));
+            return File.Exists(Path.Combine(dir, "GTA5.exe"));
         }
 
         public static string Normalize(string dir)
         {
-            return Path.GetFullPath(dir).TrimEnd('\\', '/');
+            var full = Path.GetFullPath(dir);
+            var root = Path.GetPathRoot(full);
+            if (string.Equals(full.TrimEnd('\\', '/'), root?.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            {
+                return root;
+            }
+            return full.TrimEnd('\\', '/');
         }
 
         private static IEnumerable<string> EnumerateCandidates()

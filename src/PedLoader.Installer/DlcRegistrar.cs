@@ -61,8 +61,8 @@ namespace PedLoader.Installer
 
         public static void Register(string gameDir, string updateRpf, string backupDirectory, bool dryRun, bool backupRpf, Action<string> log)
         {
-            var backupPath = Path.Combine(backupDirectory,
-                "dlclist." + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".xml");
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var backupPath = UniquePath(Path.Combine(backupDirectory, "dlclist." + stamp + ".xml"));
 
             Log.Info("Opening " + updateRpf);
             var rpf = new RpfFile(updateRpf, updateRpf);
@@ -89,7 +89,7 @@ namespace PedLoader.Installer
             XDocument document;
             try
             {
-                document = XDocument.Parse(xmlText, LoadOptions.PreserveWhitespace);
+                document = ParseXmlSafe(xmlText, LoadOptions.PreserveWhitespace);
             }
             catch (Exception ex)
             {
@@ -108,9 +108,9 @@ namespace PedLoader.Installer
             }
 
             var already = listNode.Elements()
-                .Where(e => e.Name.LocalName == "Item")
+                .Where(e => e.Name.LocalName.Equals("Item", StringComparison.OrdinalIgnoreCase))
                 .Select(e => Normalize(e.Value))
-                .Any(v => v == "dlcpacks:/pedloader");
+                .Any(v => v == "dlcpacks:/pedloader" || v == "dlc_pedloader");
 
             if (already)
             {
@@ -130,8 +130,8 @@ namespace PedLoader.Installer
 
             if (backupRpf)
             {
-                var rpfBackup = Path.Combine(backupDirectory,
-                    Path.GetFileName(updateRpf) + "." + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".bak");
+                var rpfBackup = UniquePath(Path.Combine(backupDirectory,
+                    Path.GetFileName(updateRpf) + "." + stamp + ".bak"));
                 log("Copying " + updateRpf + " to " + rpfBackup + " (this can take a while)...");
                 File.Copy(updateRpf, rpfBackup, false);
                 log("Backup written: " + rpfBackup);
@@ -170,13 +170,59 @@ namespace PedLoader.Installer
         private static XElement FindListElement(XDocument document)
         {
             var candidates = document.Descendants()
-                .Where(e => e.Elements().Any(c => c.Name.LocalName == "Item"))
+                .Where(e => e.Elements().Any(c => c.Name.LocalName.Equals("Item", StringComparison.OrdinalIgnoreCase)))
                 .ToList();
 
-            return candidates.FirstOrDefault(e => e.Name.LocalName.Equals("dlcList", StringComparison.OrdinalIgnoreCase))
-                   ?? candidates.FirstOrDefault()
-                   ?? document.Root.Elements().FirstOrDefault(e =>
-                       e.Name.LocalName.IndexOf("dlc", StringComparison.OrdinalIgnoreCase) >= 0);
+            var exact = candidates.FirstOrDefault(e => e.Name.LocalName.Equals("dlcList", StringComparison.OrdinalIgnoreCase))
+                        ?? candidates.FirstOrDefault(e => e.Name.LocalName.IndexOf("dlc", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (exact != null) return exact;
+
+            if (candidates.Count == 1) return candidates[0];
+
+            return document.Root.Elements().FirstOrDefault(e =>
+                e.Name.LocalName.IndexOf("dlc", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        internal static bool ContainsActiveEntry(string xmlText)
+        {
+            if (string.IsNullOrWhiteSpace(xmlText)) return false;
+            var doc = ParseXmlSafe(xmlText.TrimStart('\uFEFF'), LoadOptions.None);
+            if (doc.Root == null) return false;
+            var listNode = FindListElement(doc);
+            if (listNode == null) return false;
+
+            return listNode.Elements()
+                .Where(e => e.Name.LocalName.Equals("Item", StringComparison.OrdinalIgnoreCase))
+                .Select(e => Normalize(e.Value))
+                .Any(v => v == "dlcpacks:/pedloader" || v == "dlc_pedloader");
+        }
+
+        private static XDocument ParseXmlSafe(string xmlText, LoadOptions options)
+        {
+            var readerSettings = new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null
+            };
+            using (var sr = new StringReader(xmlText))
+            using (var xr = XmlReader.Create(sr, readerSettings))
+            {
+                return XDocument.Load(xr, options);
+            }
+        }
+
+        private static string UniquePath(string path)
+        {
+            if (!File.Exists(path)) return path;
+            var dir = Path.GetDirectoryName(path) ?? string.Empty;
+            var stem = Path.GetFileNameWithoutExtension(path);
+            var ext = Path.GetExtension(path);
+            for (int i = 1; i < 1000; i++)
+            {
+                var candidate = Path.Combine(dir, stem + "-" + i + ext);
+                if (!File.Exists(candidate)) return candidate;
+            }
+            return Path.Combine(dir, stem + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + ext);
         }
 
         private static string Normalize(string value)
@@ -199,10 +245,9 @@ namespace PedLoader.Installer
             var data = rpf.ExtractFile(entry);
             var text = data == null ? string.Empty : Encoding.UTF8.GetString(data);
 
-            if (text.IndexOf("dlc_pedloader", StringComparison.OrdinalIgnoreCase) < 0 &&
-                text.IndexOf("dlcpacks:/pedloader", StringComparison.OrdinalIgnoreCase) < 0)
+            if (!ContainsActiveEntry(text))
             {
-                throw new InvalidDataException("Verification failed: pedloader is not in dlclist.xml after the edit.");
+                throw new InvalidDataException("Verification failed: pedloader is not an active entry in dlclist.xml after the edit.");
             }
         }
     }

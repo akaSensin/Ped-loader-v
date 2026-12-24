@@ -82,7 +82,14 @@ namespace PedLoader.Installer
                 else
                 {
                     item = CreateBuiltInItem(ped.Model, ped.Profile);
-                    if (ped.SourceItem != null) Merge(item, ped.SourceItem, ped.Model);
+                    if (ped.SourceItem != null)
+                    {
+                        if (ped.ProfileExplicit)
+                        {
+                            warnings.Add(ped.Model + ": ped ships its own metadata (.ymt/.meta), so the ped's own Pedtype/movement values are kept instead of Profile=" + ped.Profile + ".");
+                        }
+                        Merge(item, ped.SourceItem, ped.Model);
+                    }
                 }
 
                 if (ped.IsStreamedGfx.HasValue)
@@ -142,7 +149,17 @@ namespace PedLoader.Installer
                         throw new InvalidDataException("the file is empty");
                     }
 
-                    var document = XDocument.Parse(xml, LoadOptions.PreserveWhitespace);
+                    XDocument document;
+                    var readerSettings = new System.Xml.XmlReaderSettings
+                    {
+                        DtdProcessing = System.Xml.DtdProcessing.Prohibit,
+                        XmlResolver = null
+                    };
+                    using (var sr = new StringReader(xml))
+                    using (var xr = System.Xml.XmlReader.Create(sr, readerSettings))
+                    {
+                        document = XDocument.Load(xr, LoadOptions.PreserveWhitespace);
+                    }
                     if (document.Root == null || document.Root.Name.LocalName != RootName)
                     {
                         throw new InvalidDataException("its root element is not " + RootName);
@@ -210,7 +227,7 @@ namespace PedLoader.Installer
             }
 
             warnings.Add(ped.Model + ": ignored unusable metadata (" + detail +
-                         "). The built-in " + ped.Profile + " profile will be used.");
+                         "). A built-in profile will be used.");
             return null;
         }
 
@@ -299,9 +316,17 @@ namespace PedLoader.Installer
                         throw new InvalidDataException("the RSC7 payload could not be extracted");
                     }
 
-                    if (!string.IsNullOrEmpty(rpf.LastError) && !PsoFile.IsPSO(new MemoryStream(payload)))
+                    if (!string.IsNullOrEmpty(rpf.LastError))
                     {
-                        throw new InvalidDataException("it is not a PSO resource (" + rpf.LastError + ")");
+                        bool isPso;
+                        using (var psoStream = new MemoryStream(payload))
+                        {
+                            isPso = PsoFile.IsPSO(psoStream);
+                        }
+                        if (!isPso)
+                        {
+                            throw new InvalidDataException("it is not a PSO resource (" + rpf.LastError + ")");
+                        }
                     }
                 }
             }

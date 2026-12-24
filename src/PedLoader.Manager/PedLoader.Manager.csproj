@@ -16,11 +16,11 @@
     <Product>Ped Loader V</Product>
     <AssemblyTitle>Ped Loader V Manager</AssemblyTitle>
     <Description>Standalone GUI manager for installing and managing custom GTA V Legacy peds for Ped Loader V.</Description>
-    <Authors>Sensin (akaSensin)</Authors>
+    <Authors>Sensin (akaSensin on github )</Authors>
     <Company>Made by Sensin (akaSensin)</Company>
     <Copyright>Made by Sensin (akaSensin on GitHub) - GPLv3</Copyright>
     <NeutralLanguage>en-US</NeutralLanguage>
-    <FileVersion>1.0.0.0</FileVersion>
+    <FileVersion>1.0.0.1</FileVersion>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Version>1.0.0</Version>
   </PropertyGroup>
@@ -35,14 +35,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\CodeWalker-master\CodeWalker.Core\CodeWalker.Core.csproj" />
+    <ProjectReference Include="..\..\CodeWalker-master\CodeWalker.Core\CodeWalker.Core.csproj">
+      <SetConfiguration>Configuration=$(Configuration)</SetConfiguration>
+    </ProjectReference>
   </ItemGroup>
 
   <!-- Shared with the command line installer so both always behave identically. -->
   <ItemGroup>
     <Compile Include="..\PedLoader.Installer\BuildPipeline.cs" Link="Shared\BuildPipeline.cs" />
     <Compile Include="..\PedLoader.Installer\DlcRegistrar.cs" Link="Shared\DlcRegistrar.cs" />
-    <Compile Include="..\PedLoader.Installer\EmbeddedDeps.cs" Link="Shared\EmbeddedDeps.cs" />
     <Compile Include="..\PedLoader.Installer\GameLocator.cs" Link="Shared\GameLocator.cs" />
     <Compile Include="..\PedLoader.Installer\Log.cs" Link="Shared\Log.cs" />
     <Compile Include="..\PedLoader.Installer\PackBuilder.cs" Link="Shared\PackBuilder.cs" />
@@ -55,15 +56,6 @@
     <Compile Include="..\PedLoader.Installer\PedLoaderIni.cs" Link="Shared\PedLoaderIni.cs" />
     <Compile Include="..\PedLoader.Installer\StatusReport.cs" Link="Shared\StatusReport.cs" />
   </ItemGroup>
-
-  <Target Name="EmbedManagedDlls" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CreateManifestResourceNames">
-    <ItemGroup>
-      <EmbeddedResource Include="@(ReferenceCopyLocalPaths)"
-                        Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'">
-        <LogicalName>PedLoader.Deps.%(ReferenceCopyLocalPaths.Filename)%(ReferenceCopyLocalPaths.Extension)</LogicalName>
-      </EmbeddedResource>
-    </ItemGroup>
-  </Target>
 
   <Target Name="TrimOutput" AfterTargets="Build">
     <Delete Files="$(OutDir)PedLoader.Manager.pdb;$(OutDir)CodeWalker.Core.pdb;$(OutDir)ShadersGen9Conversion.xml;$(OutDir)strings.txt" ContinueOnError="true" />

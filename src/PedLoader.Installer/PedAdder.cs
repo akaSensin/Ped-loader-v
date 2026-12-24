@@ -93,15 +93,22 @@ namespace PedLoader.Installer
                     .Count();
                 bool filterByModel = modelsInSource > 1;
 
+                var destPrefix = Path.GetFullPath(destination).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
                 foreach (var file in Directory.GetFiles(source.RootFolder, "*", SearchOption.AllDirectories))
                 {
-                    if (!PedIni.IsAsset(file)) continue;
-                    if (file.StartsWith(destination, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (filterByModel && !BelongsTo(file, source.RootFolder, model, componentFolder)) continue;
+                    bool isAsset = PedIni.IsAsset(file);
+                    bool isMeta = IsMetadataFile(file);
+                    if (!isAsset && !isMeta) continue;
+
+                    var fullFile = Path.GetFullPath(file);
+                    if (fullFile.StartsWith(destPrefix, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (filterByModel && !BelongsTo(file, source.RootFolder, model, componentFolder, isMeta)) continue;
 
                     var relative = file.Substring(source.RootFolder.Length).TrimStart('\\', '/');
-                    var target = Path.Combine(destination,
-                        NormalizeRelative(relative, model, componentName, source.Streamed));
+                    var targetRelative = isMeta
+                        ? Path.GetFileName(file)
+                        : NormalizeRelative(relative, model, componentName, source.Streamed);
+                    var target = Path.Combine(destination, targetRelative);
 
                     var targetDirectory = Path.GetDirectoryName(target);
                     if (!string.IsNullOrEmpty(targetDirectory)) Directory.CreateDirectory(targetDirectory);
@@ -123,12 +130,15 @@ namespace PedLoader.Installer
                     return result;
                 }
 
+                var cleanDisplay = string.IsNullOrWhiteSpace(displayName) ? PrettyName(model) : displayName.Trim();
+                if (cleanDisplay.Length > 60) cleanDisplay = cleanDisplay.Substring(0, 60);
+
                 var ped = new PedDefinition
                 {
                     FolderPath = destination,
                     FolderName = folderName,
                     Model = model,
-                    DisplayName = string.IsNullOrWhiteSpace(displayName) ? PrettyName(model) : displayName.Trim(),
+                    DisplayName = cleanDisplay,
                     Profile = "male",
                     ProfileExplicit = false,
                     IsStreamedGfx = source.Streamed ? (bool?)true : null,
@@ -149,11 +159,28 @@ namespace PedLoader.Installer
             }
         }
 
-        private static bool BelongsTo(string file, string rootFolder, string model, string componentFolder)
+        private static bool IsMetadataFile(string file)
         {
+            var name = Path.GetFileName(file);
+            var ext = Path.GetExtension(file).ToLowerInvariant();
+            return name.Equals("peds.meta", StringComparison.OrdinalIgnoreCase) ||
+                   ext == ".meta" || ext == ".xml";
+        }
+
+        private static bool BelongsTo(string file, string rootFolder, string model, string componentFolder, bool isMeta)
+        {
+            if (isMeta)
+            {
+                var name = Path.GetFileName(file);
+                if (name.Equals("peds.meta", StringComparison.OrdinalIgnoreCase)) return true;
+                var metaStem = Path.GetFileNameWithoutExtension(file);
+                return metaStem.Equals(model, StringComparison.OrdinalIgnoreCase) ||
+                       metaStem.IndexOf(model, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+
             if (!string.IsNullOrEmpty(componentFolder))
             {
-                var prefix = componentFolder.TrimEnd('\\') + "\\";
+                var prefix = componentFolder.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
                 if (file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return true;
             }
 

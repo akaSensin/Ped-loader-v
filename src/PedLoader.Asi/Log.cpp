@@ -44,8 +44,10 @@ namespace
             g_file << line << "\r\n";
             g_file.flush();
         }
+#ifdef _DEBUG
         OutputDebugStringA(line);
         OutputDebugStringA("\n");
+#endif
     }
 }
 
@@ -61,7 +63,9 @@ namespace Log
         std::filesystem::create_directories(dir, ec);
         if (ec)
         {
+#ifdef _DEBUG
             OutputDebugStringA("PedLoader: could not create the PedLoader folder.\n");
+#endif
             return;
         }
 
@@ -74,7 +78,9 @@ namespace Log
         g_file.open(logPath, std::ios::out | std::ios::app);
         if (!g_file.is_open())
         {
+#ifdef _DEBUG
             OutputDebugStringA("PedLoader: could not open PedLoader.log.\n");
+#endif
             return;
         }
 

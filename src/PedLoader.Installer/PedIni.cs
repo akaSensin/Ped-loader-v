@@ -23,15 +23,15 @@ namespace PedLoader.Installer
             sb.AppendLine("; DisplayName is what the in-game menu shows.");
             sb.AppendLine("; Profile is male / female. Kind=animal marks animals, which always need their own .ymt.");
             sb.AppendLine();
-            sb.AppendLine("DisplayName=" + (ped.DisplayName ?? string.Empty).Trim());
+            sb.AppendLine("DisplayName=" + StripLineBreaks(ped.DisplayName));
 
             if (!string.IsNullOrWhiteSpace(ped.Model) &&
                 !ped.Model.Equals(ped.FolderName, StringComparison.OrdinalIgnoreCase))
             {
-                sb.AppendLine("Model=" + ped.Model);
+                sb.AppendLine("Model=" + StripLineBreaks(ped.Model));
             }
 
-            if (ped.ProfileExplicit || !string.Equals(ped.Profile, "male", StringComparison.OrdinalIgnoreCase))
+            if (ped.ProfileExplicit)
             {
                 sb.AppendLine("Profile=" + (string.Equals(ped.Profile, "female", StringComparison.OrdinalIgnoreCase) ? "female" : "male"));
             }
@@ -43,12 +43,12 @@ namespace PedLoader.Installer
 
             if (!string.IsNullOrEmpty(ped.KindHint))
             {
-                sb.AppendLine("Kind=" + ped.KindHint);
+                sb.AppendLine("Kind=" + StripLineBreaks(ped.KindHint));
             }
 
             if (!string.IsNullOrWhiteSpace(ped.Voice))
             {
-                sb.AppendLine("Voice=" + ped.Voice.Trim());
+                sb.AppendLine("Voice=" + StripLineBreaks(ped.Voice));
             }
 
             if (!string.IsNullOrWhiteSpace(ped.MetaMode) && !ped.MetaMode.Equals("auto", StringComparison.OrdinalIgnoreCase))
@@ -74,7 +74,7 @@ namespace PedLoader.Installer
                 "      black_widow.ydd\r\n" +
                 "      black_widow.ytd\r\n" +
                 "      black_widow.ymt      (optional for humans, required for animals)\r\n\r\n" +
-                "Then run PedLoader.Manager.exe (or PedLoader.Install.exe) and rebuild.\r\n\r\n" +
+                "Then run PedLoader.Manager.exe and rebuild.\r\n\r\n" +
                 "Optional ped.ini in the ped folder:\r\n" +
                 "  DisplayName=Black Widow\r\n" +
                 "  Model=black_widow\r\n" +
@@ -94,6 +94,11 @@ namespace PedLoader.Installer
         public static bool IsAsset(string path)
         {
             return AssetExtensions().Contains(Path.GetExtension(path).ToLowerInvariant());
+        }
+
+        private static string StripLineBreaks(string value)
+        {
+            return (value ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
         }
     }
 }
